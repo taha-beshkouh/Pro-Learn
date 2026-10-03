@@ -1,2 +1,122 @@
-# Pro-Learn
-A platform for Get Started In job 
+# PROLEARN
+
+PROLEARN is an MVP platform for learning through team-based software projects. It connects participants through staff-managed team formation and supports a structured Sprint submission and review workflow.
+
+## Overview
+
+Participants choose a role and project, confirm their availability, and work in a three-person team: Backend Developer, Frontend Developer, and Product Designer. Each team works against a fixed project version with defined Sprints, role-specific guidance, and a project deadline.
+
+The goal is practical experience in implementation, communication, accountability, and collaborative problem-solving. The platform coordinates participation and evidence review; it is not a built-in code editor, chat service, or task board.
+
+## Current status
+
+The project is in the **MVP stage**. Account, project discovery, readiness, team formation, participant Workspace, Sprint submission, and Staff review flows are implemented. The frontend is primarily Persian/RTL and currently targets laptop and desktop use.
+
+Known incomplete areas:
+
+- Profile, links, and skills APIs exist, but `/profile/setup` is still a placeholder rather than a complete profile editor.
+- Participant Workspace and Sprint Detail reads are scoped to the active ProjectRun; a terminal-run participant history view is not implemented.
+- Review feedback and history are available in Sprint Detail. A Workspace actionable-feedback summary is deferred.
+- Helpdesk Lite Level 1 has a published six-week, six-Sprint definition. Healthchecks Lite and Event Ticketing Lite have catalog templates, but not published project versions.
+
+Docker build and local runtime validation are recorded in the current-state document. This does not establish validation of a particular hosted environment. PostgreSQL-backed changes and deployment acceptance still require developer-controlled validation.
+
+## Features
+
+### Participant workflow
+
+- Email/password registration, login, logout, and session-based authentication.
+- Role-aware project discovery, project-version details, technology-stack selection where applicable, and participation readiness.
+- A 48-hour ReadyCheck with own-invitation confirmation or decline. Developer roles supply a GitHub username when confirming.
+- Dashboard and Workspace views with team membership, Sprint states, deadlines, project resources, and repository/design links.
+- Product Designer management of the active ProjectRun's design-workspace URL; other participant roles have read-only access.
+- Submit, update before review, and resubmit Sprint evidence: a final GitHub commit URL from the canonical repository, a deployment URL, and an optional note. The server snapshots the current design-workspace URL.
+- Per-submission review decisions and feedback, including current requested changes beside the resubmission action.
+
+### Staff operations
+
+- Manual formation from eligible readiness records, with one member per required role.
+- Same-role replacement of declined or expired ReadyCheck slots while preserving historical records.
+- Canonical GitHub repository setup, Sprint evidence inspection, review start, requests for changes, and acceptance through `/staff/formations`.
+- Explicit opening of later Sprints and manual `INCOMPLETE` terminalization of eligible overdue ProjectRuns.
+- Internal Django Admin access to accounts, catalog definitions, and runtime records, with service-backed lifecycle actions.
+
+GitHub repository creation, invitations, and access management remain external/manual operations. The platform stores and validates references; it does not automate GitHub or Figma.
+
+
+## Architecture and project structure
+
+This repository contains a Django modular monolith and a React SPA. Backend services enforce lifecycle rules; selectors build read queries; API views and serializers expose those operations. Frontend API clients and view models are separate from page components.
+
+```text
+apps/
+  accounts/       Custom user model and authentication
+  profiles/       Profiles, roles, technology stacks, links, skills
+  projects/       Versioned catalog, Sprint definitions, static work content
+  formations/     Readiness, teams, ProjectRuns, Sprint submissions and reviews
+  common/         Shared serializer utilities
+config/           Settings, URLs, SPA entry view, WSGI and ASGI entrypoints
+frontend/
+  src/app/        Application setup and browser routes
+  src/pages/      Public, participant, and Staff pages
+  src/components/ Reusable and feature-specific UI
+  src/lib/        API clients, response types, and view models
+  src/styles/     Application styles
+  public/         Root-addressable frontend assets
+tests/            Backend domain, API, integrity, and deployment tests
+Dockerfile        Frontend build, Python dependencies, static collection, runtime
+```
+
+`ProjectTemplate` identifies a project; `ProjectVersion` fixes its definition; `ProjectRun` is one team's execution. ReadyCheck happens before a Team and ProjectRun are created. Once all three current slots confirm, Sprint 1 becomes active; subsequent Sprints require Staff opening after the preceding Sprint is completed.
+
+Submission updates create new history rows rather than editing earlier evidence. Each final review decision belongs to one submission. Database constraints and PostgreSQL triggers complement transactional services for membership, state transitions, deadlines, and append-only history. SQLite is not a substitute for these guarantees.
+
+Sprint work items are static guidance, not individually tracked tasks. The MySQL references in Helpdesk's project content describe the participant assignment, not PROLEARN's PostgreSQL backend.
+
+## Getting started
+
+### Prerequisites
+
+- Python **3.13** and `uv`.
+- Node.js **24** and npm, matching the Docker frontend builder.
+- A developer-managed PostgreSQL instance; PostgreSQL 17 is the documented baseline.
+- Docker only if using the container workflow below.
+
+Start in the repository root. Do not use a production or shared database for local setup or tests.
+
+## API
+
+The JSON API is mounted at `/api/v1/`. Routes below are relative to that prefix; UUID placeholders identify exact resources.
+
+| Area | Representative routes |
+| --- | --- |
+| Authentication | `GET auth/csrf/`, `POST auth/register/`, `POST auth/login/`, `POST auth/logout/`, `GET auth/me/` |
+| Profile and discovery context | `roles/`, `technology-stacks/`, `profile/`, `profile/select-role/`, `profile/links/`, `profile/skills/`, `guest-context/` |
+| Catalog | `levels/`, `projects/`, `projects/{project_id}/`, `project-versions/{project_version_id}/`, `project-versions/{project_version_id}/stack-selection/` |
+| Readiness and formation | `project-readiness/me/`, Staff `project-readiness/` and `team-formations/`, `ready-checks/me/`, own ReadyCheck `confirm/` and `decline/` actions |
+| Participant runtime reads | `project-runs/me/dashboard/`, `project-runs/me/workspace/`, `project-runs/me/sprints/`, `project-runs/me/sprints/{sprint_run_id}/` |
+| Runtime actions | `project-runs/{project_run_id}/sprints/{sprint_run_id}/submit/`, Staff `open/`, `under-review/`, `request-changes/`, and `complete/` actions under the same Sprint path |
+| Run management | Staff `project-runs/`, `project-runs/{project_run_id}/repository/`, `project-runs/{project_run_id}/incomplete/`; authorized designer/Staff `project-runs/{project_run_id}/design-workspace/` |
+
+Authentication uses session cookies, not bearer tokens. The frontend includes credentials on requests and fetches a token from `auth/csrf/` before unsafe methods, sending it as `X-CSRFToken`. The default architecture is same-origin; no CORS middleware is configured.
+
+Backend authorization remains authoritative for own-user actions, exact ProjectRun membership, Staff operations, state, and deadlines. Submission and resubmission are rejected at or after the ProjectRun deadline; passing that deadline does not automatically close the run.
+
+## Remaining work
+
+The incomplete areas listed under Current status and further end-to-end/manual acceptance validation remain follow-up work.
+
+Automatic matching, Trust/penalty scoring, post-start member replacement, deadline extensions, chat, runtime task management, and GitHub automation remain outside the current MVP implementation. They are not available features or deployment prerequisites.
+
+## Contributing
+
+1. Read [AGENT.md](AGENT.md), [the authoritative project rules](PROJECT_RULES_UPDATED_2026-09-11_EN.md), and [the current-state record](CURRENT_STATE_UPDATED_2026-08-26.md). For frontend changes, also read [FRONTEND_RULES.md](FRONTEND_RULES.md).
+2. Keep changes scoped to one issue and preserve backend-owned authorization, lifecycle, and history rules.
+3. Add focused regression coverage and run the relevant checks. Report PostgreSQL/manual validation separately from database-free results.
+4. Submit a reviewable change with its purpose, affected contracts, test results, and any remaining validation. Do not include secrets, generated builds, or unrelated worktree edits.
+
+Database/schema changes need explicit agreement; do not rewrite historical migrations. Some planning/handoff documents retain earlier phase descriptions, so check current code and tests before treating an older plan as implemented behavior.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
