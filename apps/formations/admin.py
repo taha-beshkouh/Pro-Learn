@@ -19,13 +19,12 @@ from apps.formations.services import (
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
-    """Historical and operational records are inspected, never form-edited."""
 
     def get_readonly_fields(self, request, obj=None):
         return tuple(field.name for field in self.model._meta.fields)
 
     def has_add_permission(self, request):
-        return True
+        return False
 
     def has_change_permission(self, request, obj=None):
         return False
@@ -35,7 +34,6 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 
 class ActionOnlyAdmin(ReadOnlyAdmin):
-    """Allow service-backed changelist actions but no object form mutation."""
 
     def has_add_permission(self, request):
         return False

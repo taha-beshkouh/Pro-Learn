@@ -584,7 +584,7 @@ Canonical Sprint schedule:
 3. `Agent Workflow` — offset 14, duration 7
 4. `Collaboration & Ticket History` — offset 21, duration 7
 5. `Findability & Product Hardening` — offset 28, duration 7
-6. `Final Integration & Production Delivery` — offset 35, duration 7
+6. `Final Integration & Production Delivery` — offset 35, duration 
 
 Content principles:
 - static Sprint content is informational/versioned content, not a runtime Jira/Trello Task system
@@ -733,28 +733,6 @@ Update this file after meaningful state transitions, especially:
 Do not add long-term product rules here. Put those in `PROJECT_RULES.md`.
 
 We are starting the next backend phase.
-
-# Phase 10 — Platform Internal Django Admin / CRM
-
-IMPORTANT CONTEXT:
-
-The previous phases completed the backend MVP core lifecycle and Helpdesk L1 canonical content population.
-
-This phase is NOT participant frontend work.
-
-This phase is NOT the Admin UI inside the Helpdesk participant project.
-
-This phase is an internal operational Django Admin / lightweight CRM layer for platform staff/facilitator operations.
-
-The goal is to make the existing backend operationally manageable through Django's staff/admin interface without bypassing product rules, service-layer validation, database constraints, transactions, or permissions.
-
-Do NOT build a large custom CRM product.
-
-Do NOT implement public frontend.
-
-Do NOT implement Helpdesk product Admin UI.
-
-Do NOT add speculative models or workflows.
 
 ============================================================
 0. READ AUTHORITATIVE SOURCES FIRST

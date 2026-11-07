@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { roadmapSteps } from './homeData'
 
 const roadmapPathSegments = [
@@ -21,6 +21,7 @@ function RoadmapPathSegments() {
 
 export function HowItWorksSection() {
   const roadmapFrameRef = useRef<HTMLDivElement>(null)
+  const [currentIndex, setCurrentIndex] = useState(-1)
 
   useEffect(() => {
     const roadmapFrame = roadmapFrameRef.current
@@ -33,27 +34,62 @@ export function HowItWorksSection() {
       typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null
+    const baseSegments = Array.from(
+      roadmapFrame.querySelectorAll<HTMLElement>(
+        '.roadmap-path__layer--base .roadmap-path__segment',
+      ),
+    )
+    const activeSegments = Array.from(
+      roadmapFrame.querySelectorAll<HTMLElement>(
+        '.roadmap-path__layer--active .roadmap-path__segment',
+      ),
+    )
     let animationFrameId: number | null = null
 
     const updateProgress = () => {
       animationFrameId = null
 
       if (reducedMotionQuery?.matches) {
-        roadmapFrame.style.setProperty('--roadmap-progress-stop', '100%')
+        activeSegments.forEach((segment) =>
+          segment.style.setProperty('--segment-progress', '100%'),
+        )
         return
       }
 
       const bounds = roadmapFrame.getBoundingClientRect()
+      const firstSegment = baseSegments[0]?.getBoundingClientRect()
+      if (!firstSegment) {
+        return
+      }
+
+      const segmentLengths = baseSegments.map((segment) => {
+        const segmentBounds = segment.getBoundingClientRect()
+        return segment.classList.contains('roadmap-path__segment--horizontal-first') ||
+          segment.classList.contains('roadmap-path__segment--horizontal-second') ||
+          segment.classList.contains('roadmap-path__segment--horizontal-end')
+          ? segmentBounds.width
+          : segmentBounds.height
+      })
+      const pathLength = segmentLengths.reduce((sum, length) => sum + length, 0)
+      const pathStart = firstSegment.top - bounds.top
       const viewportCenter = window.innerHeight / 2
       const progress = Math.min(
         1,
-        Math.max(0, (viewportCenter - bounds.top) / Math.max(bounds.height, 1)),
+        Math.max(
+          0,
+          (viewportCenter - bounds.top - pathStart) /
+            Math.max(bounds.height - pathStart, 1),
+        ),
       )
+      let distanceRemaining = progress * pathLength
 
-      roadmapFrame.style.setProperty(
-        '--roadmap-progress-stop',
-        `${progress * 100}%`,
-      )
+      activeSegments.forEach((segment, index) => {
+        const length = segmentLengths[index] ?? 0
+        const segmentProgress =
+          length > 0 ? Math.min(1, Math.max(0, distanceRemaining / length)) : 0
+        segment.style.setProperty('--segment-progress', `${segmentProgress * 100}%`)
+        distanceRemaining -= length
+      })
     }
 
     const queueProgressUpdate = () => {
@@ -76,9 +112,15 @@ export function HowItWorksSection() {
     if (typeof IntersectionObserver === 'function') {
       stepObserver = new IntersectionObserver(
         (entries) => {
-          entries.forEach((entry) => {
-            entry.target.classList.toggle('is-active', entry.isIntersecting)
-          })
+          const highestVisibleIndex = Math.max(
+            -1,
+            ...entries
+              .filter((entry) => entry.isIntersecting)
+              .map((entry) => stepElements.indexOf(entry.target as HTMLElement)),
+          )
+          if (highestVisibleIndex >= 0) {
+            setCurrentIndex(highestVisibleIndex)
+          }
         },
         {
           rootMargin: '-42% 0px -42% 0px',
@@ -86,8 +128,6 @@ export function HowItWorksSection() {
         },
       )
       stepElements.forEach((step) => stepObserver?.observe(step))
-    } else {
-      stepElements.forEach((step) => step.classList.add('is-active'))
     }
 
     queueProgressUpdate()
@@ -119,16 +159,17 @@ export function HowItWorksSection() {
           <div className="roadmap-path__layer roadmap-path__layer--base">
             <RoadmapPathSegments />
           </div>
-          <div className="roadmap-path__progress">
-            <div className="roadmap-path__layer roadmap-path__layer--active">
-              <RoadmapPathSegments />
-            </div>
+          <div className="roadmap-path__layer roadmap-path__layer--active">
+            <RoadmapPathSegments />
           </div>
         </div>
 
         <ol className="roadmap-list">
-          {roadmapSteps.map((step) => (
-            <li className="roadmap-list__step" key={step.title}>
+          {roadmapSteps.map((step, index) => (
+            <li
+              className={`roadmap-list__step${index === currentIndex ? ' is-current' : ''}`}
+              key={step.title}
+            >
               <div className="roadmap-list__copy">
                 <h3>{step.title}</h3>
                 <p>{step.description}</p>

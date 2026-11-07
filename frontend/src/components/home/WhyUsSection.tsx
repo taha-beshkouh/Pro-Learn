@@ -87,8 +87,10 @@ export function WhyUsSection() {
             key={item.id}
           >
             <span className="why-us__art" aria-hidden="true" />
-            <h3 className="why-us__title">{item.title}</h3>
-            <p className="why-us__description">{item.description}</p>
+            <div className="why-us__copy">
+              <h3 className="why-us__title">{item.title}</h3>
+              <p className="why-us__description">{item.description}</p>
+            </div>
           </article>
         ))}
       </div>

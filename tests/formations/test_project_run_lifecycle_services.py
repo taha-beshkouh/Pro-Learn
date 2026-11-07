@@ -2,10 +2,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 from time import sleep
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from django.db import close_old_connections, connection
+from django.db import IntegrityError, close_old_connections, connection
 from django.utils.dateparse import parse_datetime
 
 from apps.formations.exceptions import (
@@ -20,6 +21,7 @@ from apps.formations.models import (
     ProjectRun,
     ProjectRunState,
     SprintRunState,
+    SprintSubmission,
 )
 from apps.formations.services import (
     complete_sprint,
@@ -30,7 +32,11 @@ from apps.formations.services import (
     open_sprint,
     request_sprint_changes,
 )
-from tests.formations.structured_submission import submit_structured_sprint as submit_sprint
+from tests.formations.structured_submission import (
+    configure_submission_runtime,
+    structured_submission_kwargs,
+    submit_structured_sprint as submit_sprint,
+)
 
 
 pytestmark = [pytest.mark.django_db, pytest.mark.postgresql]
@@ -96,6 +102,94 @@ def test_submission_at_deadline_is_rejected_without_history(
     first.refresh_from_db()
     assert first.state == SprintRunState.ACTIVE
     assert first.submissions.count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_submission_api_maps_database_deadline_race_to_conflict(
+    api_client,
+    facilitator,
+    helpdesk_version,
+    proposed_members,
+    runtime_sprint_templates,
+    runtime_work_items,
+):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT clock_timestamp()")
+        database_now = cursor.fetchone()[0]
+    target_deadline = database_now + timedelta(seconds=10)
+    startup_at = target_deadline - timedelta(weeks=helpdesk_version.duration_weeks)
+    formation = create_team_formation(
+        created_by=facilitator,
+        readiness_ids=[readiness.id for readiness in proposed_members],
+        now=startup_at - timedelta(hours=1),
+    )
+    for ready_check in formation.ready_checks.order_by("role__code"):
+        confirm_ready_check(
+            ready_check_id=ready_check.id,
+            user=ready_check.user,
+            now=startup_at,
+        )
+    project_run = ProjectRun.objects.get(team__formation=formation)
+    configure_submission_runtime(project_run)
+    sprint_run = _ordered_sprints(project_run)[0]
+    backend = project_run.members.get(role__code="BACKEND_DEVELOPER")
+    sprint_updated_at = sprint_run.updated_at
+    database_rejection = {}
+    original_save = SprintSubmission.save
+
+    def save_after_deadline(submission, *args, **kwargs):
+        assert submission.submitted_at < project_run.deadline_at
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT clock_timestamp()")
+            before_insert = cursor.fetchone()[0]
+        assert before_insert < project_run.deadline_at
+        sleep(
+            max(0, (project_run.deadline_at - before_insert).total_seconds())
+            + 0.05
+        )
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT clock_timestamp()")
+            database_rejection["insert_time"] = cursor.fetchone()[0]
+        try:
+            return original_save(submission, *args, **kwargs)
+        except IntegrityError as exc:
+            cause = exc.__cause__
+            database_rejection["sqlstate"] = getattr(cause, "sqlstate", None)
+            database_rejection["message"] = getattr(
+                getattr(cause, "diag", None), "message_primary", None
+            )
+            raise
+
+    api_client.force_login(backend.user)
+    url = (
+        f"/api/v1/project-runs/{project_run.id}/sprints/"
+        f"{sprint_run.id}/submit/"
+    )
+    payload = {
+        **structured_submission_kwargs(
+            project_run=project_run,
+            sprint_run_id=sprint_run.id,
+        ),
+        "evidence": "Submission that crosses the authoritative deadline.",
+    }
+    with patch.object(SprintSubmission, "save", save_after_deadline):
+        response = api_client.post(url, payload, format="json")
+
+    assert database_rejection["sqlstate"] == "23514"
+    assert (
+        database_rejection["message"]
+        == "Sprint submissions are closed for this ProjectRun."
+    )
+    assert database_rejection["insert_time"] >= project_run.deadline_at
+    assert response.status_code == 409
+    assert str(response.data["detail"]) == "The ProjectRun deadline has passed."
+    project_run.refresh_from_db()
+    sprint_run.refresh_from_db()
+    assert project_run.state == ProjectRunState.ACTIVE
+    assert project_run.ended_at is None
+    assert sprint_run.state == SprintRunState.ACTIVE
+    assert sprint_run.updated_at == sprint_updated_at
+    assert sprint_run.submissions.count() == 0
 
 
 def test_pre_deadline_submission_can_be_reviewed_after_deadline(

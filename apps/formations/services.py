@@ -104,6 +104,11 @@ SPRINT_SUBMISSION_SOURCE_STATES = frozenset(
     }
 )
 
+_SUBMISSION_DEADLINE_SQLSTATE = "23514"
+_SUBMISSION_DEADLINE_ERROR_MESSAGE = (
+    "Sprint submissions are closed for this ProjectRun."
+)
+
 
 def _selection_uuid(value) -> UUID:
     try:
@@ -1243,15 +1248,26 @@ def submit_sprint(
         project_run.design_workspace_url,
         error_class=DesignWorkspaceRequired,
     )
-    submission = SprintSubmission.objects.create(
-        sprint_run=sprint_run,
-        submitted_by=member,
-        evidence=evidence,
-        final_commit_url=final_commit_url,
-        deployment_url=deployment_url,
-        design_url_snapshot=design_url_snapshot,
-        submitted_at=now,
-    )
+    try:
+        submission = SprintSubmission.objects.create(
+            sprint_run=sprint_run,
+            submitted_by=member,
+            evidence=evidence,
+            final_commit_url=final_commit_url,
+            deployment_url=deployment_url,
+            design_url_snapshot=design_url_snapshot,
+            submitted_at=now,
+        )
+    except IntegrityError as exc:
+        cause = exc.__cause__
+        diagnostic = getattr(cause, "diag", None)
+        if (
+            getattr(cause, "sqlstate", None) == _SUBMISSION_DEADLINE_SQLSTATE
+            and getattr(diagnostic, "message_primary", None)
+            == _SUBMISSION_DEADLINE_ERROR_MESSAGE
+        ):
+            raise SprintDeadlinePassed from exc
+        raise
     if source_state != SprintRunState.SUBMITTED:
         sprint_run.state = SprintRunState.SUBMITTED
         sprint_run.save(update_fields=["state", "updated_at"])
