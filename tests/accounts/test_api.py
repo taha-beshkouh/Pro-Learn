@@ -111,7 +111,12 @@ def test_register_rejects_duplicate_email_case_insensitively(
 
     assert response.status_code == 400
     assert "email" in response.data
-    assert django_user_model.objects.count() == 1
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 1
+    )
 
 
 @pytest.mark.parametrize(
@@ -133,7 +138,12 @@ def test_register_validates_input(csrf_client, django_user_model, payload, field
 
     assert response.status_code == 400
     assert field in response.data
-    assert django_user_model.objects.count() == 0
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 0
+    )
 
 
 def test_register_rejects_mass_assignment_fields(
@@ -160,7 +170,12 @@ def test_register_rejects_mass_assignment_fields(
     assert response.data["is_superuser"] == ["Unknown field."]
     assert response.data["role_id"] == ["Unknown field."]
     assert response.data["github_username"] == ["Unknown field."]
-    assert django_user_model.objects.count() == 0
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 0
+    )
 
 
 def test_login_is_case_insensitive_and_rotates_session(

@@ -2,6 +2,8 @@
 
 > Updated product/domain source of truth for PROLEARN as of 2026-09-11.
 > This file preserves the established MVP scope and incorporates the latest approved changes.
+> Automatic team selection was approved on 2026-11-10 and is defined in section 12A.
+> Ready Check and project-start email notices were approved on 2026-11-12 and are defined in section 12B.
 
 ## 1. Product
 
@@ -212,11 +214,11 @@ Do not invent it.
 
 ## 12. Team Formation
 
-Candidate Pool / Matching is NOT implemented now.
+Scored matching, a separate Candidate Pool, and Trust-based ranking are not product rules.
 
-Formation is manual by Facilitator/Admin.
+Team formation has two legal starts. Staff may still form a team manually. The platform also forms and repairs teams automatically under section 12A. Both paths must call the same formation and replacement services. Neither path may bypass role, stack, membership, or Ready Check rules.
 
-Rules:
+Rules for every team, whether it was started manually or automatically:
 - exactly one Backend Developer
 - exactly one Frontend Developer
 - exactly one Product Designer
@@ -224,11 +226,107 @@ Rules:
 - exact ProjectVersion consistency
 - valid stack snapshots
 
+A person who selected Backend may be seated only in the Backend slot. The same restriction applies to Frontend and Product Designer. One account is never treated as three members and is never seated in more than one role.
+
+## 12A. Automatic Team Selection
+
+Approved on 2026-11-10. This section is the product rule for choosing who enters Ready Check. It does not replace Ready Check confirmation, ProjectRun startup, Sprint review, or Staff's ability to form a team by hand.
+
+Two processes exist. They must not be folded into each other.
+
+### Arrival process
+
+The arrival process runs after a participant's project-readiness request has been saved successfully. It does not run inside that save in a way that can roll the readiness back. Two participants who submit at the same moment remain two readiness records, identified by their own user accounts. Equal timestamps do not merge them into one request.
+
+The time used for ordering is `ProjectReadiness.created_at`. There is no separate availability window. For people with the same `created_at`, the existing stable row identity keeps the requests distinct. Do not add a random draw for that tie.
+
+For one exact ProjectVersion, the arrival process does these steps in order:
+
+1. Fill vacant seats first. A vacant seat is a current Ready Check on an unconfirmed formation whose status is `DECLINED` or `EXPIRED`. Fill each such seat with the oldest eligible readiness of that same role and that same ProjectVersion. The user who currently occupies that seat is not eligible to fill it. If that user has created a new readiness, that new row is a separate request: it must not be used to put them straight back into the seat they just left. It may be used for a different formation once this seat has been filled by someone else, or when a new three-person team is being formed and they are not the occupant of the seat being filled.
+2. After vacant seats have been considered, form new teams. While every one of the three roles still has at least one eligible unconsumed readiness, take the oldest eligible readiness of each role and form one team. Repeat until any of the three roles has no eligible readiness left. Then stop. Do not form a partial team.
+
+Eligible means the readiness rules already used for Staff formation: unconsumed, active user, profile role still equal to the readiness role, valid stack snapshot for that exact project role, no unresolved Ready Check, and no active ProjectRun. Do not add Trust, skill ranking, or cross-role stack pairing.
+
+If a role has nobody eligible, the arrival process does nothing further for that version. It does not cancel an existing formation, create a wait list, notify anyone that the seat is empty, or invent a retry policy. Silence here is required. Section 12B does not add a waiting notice for this case.
+
+Staff manual formation stays available for exceptions. If Staff and the arrival process touch the same readiness, the existing formation locks decide the single winner. A consumed readiness cannot be used twice.
+
+### Clock process
+
+The clock process is separate from the arrival process. It does not choose the next person, and it does not start a new team.
+
+Each Ready Check has its own 48-hour window, measured from the moment that person was seated in that slot. A replacement starts a new 48-hour window. Confirmed members are not put back on the clock because someone else's window ended.
+
+The clock process runs on its own schedule, every five minutes, even when no participant is submitting a request. It is a management command woken by the operating system scheduler. It is not Celery, and it is not a timer inside the web request that saved the readiness. A delay of a few minutes after `expires_at` is acceptable. The participant still cannot confirm after `expires_at`; the command records the expiry so the arrival process can see a vacant seat.
+
+For each current Ready Check whose own `expires_at` has been reached:
+
+- If the status is `CONFIRMED`, do nothing.
+- If the status is still `PENDING`, mark it `EXPIRED`.
+
+Expiry removes that person from the confirming set. It does not delete the Ready Check row, and it does not set `is_current` to false. A formation must keep exactly three current role slots. An expired current slot is a vacant seat waiting for the arrival process. The historical row stays.
+
+Decline is not the clock. When a member declines, that slot becomes `DECLINED` immediately and that person is out of this Ready Check. The next person is not chosen by the decline itself. The next arrival process fills that vacant seat. Other members are not emailed that this person declined or left.
+
+If no eligible replacement exists, the formation stays open. Confirmed members stay in it. Do not cancel the formation. Do not add a maximum waiting time. What should happen to those confirmed members after a long wait is an unresolved decision. Do not invent it.
+
+### System actor
+
+Automatic formation and automatic seat filling still have to pass through the existing services, which require an active Staff actor for `created_by` and `proposed_by`. That actor must be a real `User` row with `is_staff` and no usable login. It is not a participant account, and it is not a human Staff member's personal account.
+
+This system user is required by the rule and is not created yet. Implementing automatic selection must not silently pick a human Staff account instead.
+
+### Explicitly deferred
+
+Scored matching, Trust, and a separate Candidate Pool object remain out of scope. The queue is the existing unconsumed `ProjectReadiness` records.
+
+## 12B. Email notices
+
+Approved on 2026-11-12. A participant is not invited. The participant submits a project-readiness request. Seating that request on a Ready Check, and starting the ProjectRun after all three current members confirm, are the only events that send email.
+
+There is no invitation, no invitation token, and no email that tells other users who was seated, who confirmed, who declined, or who left. A waiting notice is not sent when a seat stays empty. A notice is not sent when an empty seat is later filled. An earlier notice is not corrected by a later email. Confirmed members who remain in an open formation because no replacement exists are not emailed about that wait. That unresolved decision stays in section 12A.
+
+### Ready Check seated notice
+
+When a project-readiness request is seated on a Ready Check, one notice is stored for that Ready Check, addressed only to that user. Staff formation and automatic formation both do this, because both use the same seating services. The notice tells that user that their own request is on this Ready Check and that they can confirm or decline until this row's `expires_at`. It does not name anyone else.
+
+`expires_at` is the deadline in the notice. Its origin is this Ready Check's `started_at`, the server time when this person was seated in `create_team_formation` or `replace_ready_check_member`. A replacement has a new `started_at` and a new 48-hour window. Confirmed members are not put back on the clock. A delay before send does not move `expires_at`.
+
+The notice may be sent only while that Ready Check is still current, still `PENDING`, and the server time is still before `expires_at`. If the deadline has passed, the user has already confirmed or declined, or the row is no longer current, the notice is cancelled and is not sent.
+
+The link is the existing Ready Check page. Confirm and decline still require that user's authenticated session.
+
+### Project-start notice
+
+When all three current members confirm and the `ProjectRun` is created, one notice is stored for each of those three users. It says the project has started. It does not name the other members and does not name anyone who earlier declined, expired, or left.
+
+### Delivery
+
+The business change and the intent to send are stored in one PostgreSQL transaction. Failure to send, or an unknown provider result, does not roll back seating or `ProjectRun` creation.
+
+A management command sends stored notices every five minutes. The operating system scheduler wakes it. It is not Celery. This is the same operational shape as the Ready Check clock command.
+
+Three identifiers stay separate:
+
+- the business event, unique per Ready Check for the seated notice and unique per `ProjectRun` member for the project-start notice
+- the provider idempotency key, created once with the row and not rotated by automatic retry
+- the fencing token, changed on every claim
+
+The provider is Resend. The claim is an atomic update and is committed before the provider call. A result is stored only when the fencing token still matches that claim. The stored payload is fixed at insert and is sent unchanged on every automatic retry.
+
+Inside 24 hours of the first claim, an ambiguous result is retried on the next command run with the same key and the same payload. Resend must not create a second email for a key it has already accepted when the payload is identical. There is no separate attempt cap inside that window. After 24 hours, an unresolved send becomes `outcome_unknown`. It is not retried automatically and does not receive a new key. A definite provider rejection becomes `failed` and is not retried automatically.
+
+Human recovery of `outcome_unknown` looks up the existing key at Resend first. If Resend already has the email, record acceptance and do not send. A new send is allowed only as an explicit recovery action with a new provider key. The old key is kept. That explicit send can duplicate if the lookup was wrong. It does not create a second business event.
+
+Resend acceptance is not delivery to the inbox. Delay, spam, and bounce are outside this guarantee. The recipient is the user's registration email. This feature does not verify that address.
+
+Notice wording, the `From` address, and the absolute site URL are not decided yet. Do not invent them while building the delivery mechanism. The mechanism may be built before those three are filled in.
+
 ## 13. Ready Check
 
 - Duration: exactly 48 hours.
 - Each proposed member confirms/declines only their own Ready Check.
-- Decline/expiry replaces only that role slot.
+- Decline or expiry removes only that member from the confirming set. Filling the vacant seat is the arrival process in section 12A, not part of the clock and not part of the decline action itself.
 - Other confirmed/current members remain.
 - When all three current members confirm, Team + ProjectRun are created exactly once.
 - ProjectRun begins immediately when all three confirm; 48 hours is a maximum response window, not a mandatory wait.
@@ -242,6 +340,7 @@ Rules:
 - A GitHub username entered in Ready Check is stored on the profile.
 - UI must warn that the GitHub account used for an active ProjectRun should not be changed without Staff/support coordination.
 - Changing the profile GitHub username does not automatically transfer repository access.
+- The only emails for this step are the seated notice and, once all three current members confirm, the project-start notice in section 12B.
 
 ## 14. Team
 
@@ -388,8 +487,8 @@ Staff UX:
 Do NOT implement now:
 - Assessment
 - Qualification
-- Candidate Pool
-- Matching algorithm
+- Candidate Pool as a separate object
+- scored Matching algorithm
 - runtime Task lifecycle
 - Trust algorithm
 - Warning/removal disciplinary workflow
@@ -407,15 +506,19 @@ Do not invent behavior for:
 - detailed Healthchecks Lite scope
 - detailed Event Ticketing Lite scope
 - final Qualification scope
-- Matching algorithm
-- stack effects on future Matching
+- scored Matching and any separate Candidate Pool
+- stack effects on future scored Matching
+- what happens to confirmed Ready Check members who stay in an open formation because no replacement exists
+- the system Staff user record required by automatic team selection
 - repository-access/ownership behavior after ProjectRun completion/incompletion
 - all Extension rules
 - post-start member replacement/recovery mechanics
 - future `FAILED` transition details
 - warning thresholds/timers
 - Trust scoring
-- exact notification timing
+- Ready Check and project-start notice wording
+- the notice `From` address
+- the absolute site URL used in notice links
 - exact deployment provider
 
 The MVP ProjectRun state machine is finalized as `ACTIVE`, `COMPLETED`, `INCOMPLETE`.

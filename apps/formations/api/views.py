@@ -1,4 +1,5 @@
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import status
@@ -126,10 +127,18 @@ class MyProjectReadinessView(APIView):
         serializer = EmptyActionInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            readiness = create_project_readiness(
-                user=request.user,
-                session=request.session,
-            )
+            # Keep this request's transaction open until the response body is
+            # built. Arrival is registered with on_commit inside readiness
+            # creation, so it runs only after that commit and cannot roll the
+            # saved readiness back or change this response.
+            with transaction.atomic():
+                readiness = create_project_readiness(
+                    user=request.user,
+                    session=request.session,
+                )
+                payload = ProjectReadinessSerializer(
+                    active_project_readiness_for_user(user=readiness.user)
+                ).data
         except InvalidProjectReadinessSelection as exc:
             raise ValidationError(
                 {
@@ -152,12 +161,7 @@ class MyProjectReadinessView(APIView):
             ) from exc
         except ProjectConfigurationError as exc:
             raise ProjectConfigurationUnavailable from exc
-        return Response(
-            ProjectReadinessSerializer(
-                active_project_readiness_for_user(user=readiness.user)
-            ).data,
-            status=status.HTTP_201_CREATED,
-        )
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 
 def _formation_error(exc, *, readiness_field="readiness_ids"):

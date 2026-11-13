@@ -873,7 +873,9 @@ def test_concurrent_readiness_creation_never_creates_two_active_rows(
     helpdesk_version,
     django_stack,
     formation_catalog,
+    system_formation_actor,
 ):
+    assert system_formation_actor.is_staff
     barrier = Barrier(2)
     newer_version = create_version(
         project_template=formation_catalog["project_template"],

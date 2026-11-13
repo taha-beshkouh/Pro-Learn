@@ -473,3 +473,108 @@ class ReadyCheck(models.Model):
         if self.status == ReadyCheckStatus.PENDING and at >= self.expires_at:
             return ReadyCheckStatus.EXPIRED
         return self.status
+
+
+class NoticeEventType(models.TextChoices):
+    READY_CHECK_SEATED = "ready_check_seated", "Ready Check seated"
+    PROJECT_STARTED = "project_started", "Project started"
+
+
+class NoticeDeliveryStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    SENDING = "sending", "Sending"
+    ACCEPTED = "accepted", "Accepted"
+    FAILED = "failed", "Failed"
+    CANCELLED = "cancelled", "Cancelled"
+    OUTCOME_UNKNOWN = "outcome_unknown", "Outcome unknown"
+
+
+class EmailNotice(models.Model):
+    """Transactional outbox row for one Ready Check or ProjectRun member.
+
+    The business event key, the provider idempotency key, and the fencing
+    token are different identifiers. Automatic retry does not rotate the
+    provider key and does not rewrite the stored payload.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event_type = models.CharField(max_length=32, choices=NoticeEventType.choices)
+    business_event_key = models.CharField(max_length=200, unique=True)
+    provider_idempotency_key = models.CharField(max_length=64, unique=True)
+    retained_provider_idempotency_keys = models.JSONField(default=list, blank=True)
+    fencing_token = models.UUIDField(null=True, blank=True)
+    status = models.CharField(
+        max_length=32,
+        choices=NoticeDeliveryStatus.choices,
+        default=NoticeDeliveryStatus.PENDING,
+    )
+    payload = models.JSONField()
+    ready_check = models.ForeignKey(
+        ReadyCheck,
+        on_delete=models.PROTECT,
+        related_name="email_notices",
+        null=True,
+        blank=True,
+    )
+    project_run = models.ForeignKey(
+        ProjectRun,
+        on_delete=models.PROTECT,
+        related_name="email_notices",
+        null=True,
+        blank=True,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="email_notices",
+    )
+    first_claimed_at = models.DateTimeField(null=True, blank=True)
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(event_type__in=NoticeEventType.values),
+                name="formations_notice_event_known",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=NoticeDeliveryStatus.values),
+                name="formations_notice_status_known",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        event_type=NoticeEventType.READY_CHECK_SEATED,
+                        ready_check__isnull=False,
+                        project_run__isnull=True,
+                    )
+                    | Q(
+                        event_type=NoticeEventType.PROJECT_STARTED,
+                        ready_check__isnull=True,
+                        project_run__isnull=False,
+                    )
+                ),
+                name="formations_notice_target_match",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status=NoticeDeliveryStatus.SENDING)
+                    | Q(
+                        status=NoticeDeliveryStatus.SENDING,
+                        fencing_token__isnull=False,
+                        lease_expires_at__isnull=False,
+                        first_claimed_at__isnull=False,
+                    )
+                ),
+                name="formations_notice_send_lease",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["status", "lease_expires_at"],
+                name="formations_notice_due_idx",
+            )
+        ]

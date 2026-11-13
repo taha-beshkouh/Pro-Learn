@@ -393,3 +393,45 @@ export type StaffSprintRunDetailResponse = Omit<
   latest_submission: StaffSprintSubmissionResponse | null
   submissions: StaffSprintSubmissionResponse[]
 }
+
+export type ProfileLinkType = 'PROFILE' | 'PROJECT' | 'PORTFOLIO' | 'CASE_STUDY'
+
+export type ProfileLinkResponse = {
+  id: string
+  link_type: ProfileLinkType
+  url: string
+  label: string
+  position: number
+}
+
+export type UserSkillResponse = {
+  id: string
+  technology_stack: TechnologyStack
+}
+
+export type UserProfileResponse = {
+  id: string
+  email: string
+  display_name: string
+  github_username: string | null
+  selected_role: PlatformRole | null
+  timezone: string
+  language: string
+  interests: string[]
+  links: ProfileLinkResponse[]
+  skills: UserSkillResponse[]
+}
+
+export type ProfileUpdateRequest = {
+  display_name: string
+  timezone: string
+  language: string
+  interests: string[]
+}
+
+export type ProfileLinkWriteRequest = {
+  link_type: ProfileLinkType
+  url: string
+  label: string
+  position?: number
+}

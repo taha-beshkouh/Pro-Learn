@@ -33,7 +33,12 @@ def test_roles_and_stacks_are_public_and_seeded(api_client, django_user_model):
         "aspnet-core-ef-core",
         "react-typescript-vite",
     }
-    assert django_user_model.objects.count() == 0
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 0
+    )
 
 
 def test_profile_requires_authentication(api_client):
@@ -323,7 +328,12 @@ def test_guest_context_round_trip_does_not_create_user(
         "return_path": f"/projects/{project_version.id}/stack-selection",
     }
     assert csrf_client.get(GUEST_CONTEXT_URL).data == response.data
-    assert django_user_model.objects.count() == 0
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 0
+    )
 
 
 def test_guest_may_change_temporary_role_without_mutating_a_profile(
@@ -350,7 +360,12 @@ def test_guest_may_change_temporary_role_without_mutating_a_profile(
     assert first.status_code == 200
     assert changed.status_code == 200
     assert changed.data["selected_role_id"] == str(frontend_role.id)
-    assert django_user_model.objects.count() == 0
+    assert (
+        django_user_model.objects.exclude(
+            email__iexact="system-formation@prolearn.invalid"
+        ).count()
+        == 0
+    )
 
 
 def test_guest_context_cannot_persist_a_final_stack(

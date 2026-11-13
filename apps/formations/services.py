@@ -61,6 +61,10 @@ from apps.formations.models import (
     TeamFormation,
     TeamMember,
 )
+from apps.formations.notice_delivery import (
+    record_project_started_notices,
+    record_ready_check_seated_notices,
+)
 from apps.profiles.models import (
     Role,
     RoleCode,
@@ -254,7 +258,7 @@ def create_project_readiness(*, user: User, session) -> ProjectReadiness:
 
     try:
         with transaction.atomic():
-            return ProjectReadiness.objects.create(
+            readiness = ProjectReadiness.objects.create(
                 user=locked_user,
                 role=role,
                 project_version=project_version,
@@ -266,6 +270,22 @@ def create_project_readiness(*, user: User, session) -> ProjectReadiness:
         ).exists():
             raise ActiveProjectReadinessExists from exc
         raise
+
+    # Arrival runs only after this readiness transaction commits, so a later
+    # formation failure cannot roll the participant's request back.
+    project_version_id = readiness.project_version_id
+    transaction.on_commit(
+        lambda project_version_id=project_version_id: _run_readiness_arrival(
+            project_version_id=project_version_id
+        )
+    )
+    return readiness
+
+
+def _run_readiness_arrival(*, project_version_id) -> None:
+    from apps.formations.arrival import process_project_readiness_arrival
+
+    process_project_readiness_arrival(project_version_id=project_version_id)
 
 
 def validate_member_roles(*, role_codes) -> None:
@@ -503,7 +523,7 @@ def create_team_formation(
         created_by=created_by,
         created_at=now,
     )
-    ReadyCheck.objects.bulk_create(
+    ready_checks = ReadyCheck.objects.bulk_create(
         [
             ReadyCheck(
                 formation=formation,
@@ -518,6 +538,13 @@ def create_team_formation(
         ]
     )
     _consume_locked_readinesses(readinesses=readinesses)
+    record_ready_check_seated_notices(
+        ready_checks=ready_checks,
+        role_code_by_user_id={
+            readiness.user_id: readiness.role.code for readiness in readinesses
+        },
+        project_version_id=project_version.id,
+    )
     return formation
 
 
@@ -740,6 +767,10 @@ def _ensure_team_and_project_run_locked(
             project_run=project_run,
             sprint_runs=sprint_runs,
         )
+        record_project_started_notices(
+            project_run=project_run,
+            ready_checks=current_ready_checks,
+        )
     return team, project_run
 
 
@@ -807,6 +838,14 @@ def _respond_to_ready_check(
         if ready_check.status != ReadyCheckStatus.PENDING:
             raise ReadyCheckNotPending
         if now >= ready_check.expires_at:
+            # #region agent log
+            try:
+                import json, time
+                with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
+                    _log.write(json.dumps({"sessionId": "7c1acd", "timestamp": int(time.time() * 1000), "location": "services.py:_respond_to_ready_check", "message": "ready check treated as expired before response", "hypothesisId": "C", "data": {"confirm": confirm, "now": now.isoformat(), "expiresAt": ready_check.expires_at.isoformat(), "startedAt": ready_check.started_at.isoformat()}}) + "\n")
+            except Exception:
+                pass
+            # #endregion
             ready_check.status = ReadyCheckStatus.EXPIRED
             ready_check.save(update_fields=["status"])
             expired = True
@@ -913,6 +952,11 @@ def replace_ready_check_member(
         expires_at=now + READY_CHECK_DURATION,
     )
     _consume_locked_readinesses(readinesses=readinesses)
+    record_ready_check_seated_notices(
+        ready_checks=[replacement],
+        role_code_by_user_id={readiness.user_id: readiness.role.code},
+        project_version_id=formation.project_version_id,
+    )
     return replacement
 
 
