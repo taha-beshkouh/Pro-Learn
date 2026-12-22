@@ -1,0 +1,136 @@
+.profile-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 52rem;
+}
+
+.profile-setup h1 {
+  margin: 0;
+  color: #d3d3d3;
+  font-size: clamp(1.8rem, 3vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.profile-setup h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 400;
+}
+
+.profile-setup__hint,
+.profile-setup__facts dd,
+.profile-setup__item p {
+  margin: 0;
+  color: #d7d7d7;
+  line-height: 1.7;
+}
+
+.profile-setup form,
+.profile-setup__section {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.profile-setup__facts {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.profile-setup__facts dt {
+  margin: 0;
+  color: #fff;
+}
+
+.profile-setup__facts dd {
+  min-width: 0;
+}
+
+.profile-setup__ltr,
+.profile-setup input[dir='ltr'],
+.profile-setup__url {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.profile-setup__url {
+  overflow-wrap: anywhere;
+}
+
+.profile-setup label {
+  color: #fff;
+}
+
+.profile-setup input,
+.profile-setup select {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  color-scheme: dark;
+  padding: 0.75rem 0.9rem;
+}
+
+.profile-setup__inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.profile-setup__inline input,
+.profile-setup__inline select {
+  flex: 1 1 16rem;
+}
+
+.profile-setup__chips,
+.profile-setup__list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-setup__chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.profile-setup__chip,
+.profile-setup__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.75rem;
+}
+
+.profile-setup__error {
+  margin: 0;
+  color: #ffd5d7;
+}
+
+.profile-setup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.profile-setup a {
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .profile-setup__facts {
+    grid-template-columns: 1fr;
+  }
+}

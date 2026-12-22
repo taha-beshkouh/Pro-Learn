@@ -188,7 +188,7 @@ describe('session authentication and continuation', () => {
     await user.click(await screen.findByRole('link', { name: /Contract Project/ }))
     await screen.findByRole('heading', { level: 1, name: 'Contract Project' })
     expect(api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
-    await user.click(screen.getByRole('link', { name: 'ادامه با این پروژه' }))
+    await user.click(screen.getByRole('link', { name: 'شرکت در پروژه' }))
     await screen.findByLabelText('ایمیل')
     expect(router.state.location.pathname).toBe('/login')
     expect(context()).toEqual(continuation)

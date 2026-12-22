@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -254,10 +254,120 @@ describe('ProjectDetailPage', () => {
     expect(screen.getByText('Selected role API work')).toBeInTheDocument()
     expect(screen.queryByText('Other role API work')).not.toBeInTheDocument()
 
-    expect(screen.getByRole('link', { name: 'ادامه با این پروژه' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'شرکت در پروژه' })).toHaveAttribute(
       'href',
       '/projects/version-42/stack-selection',
     )
+  })
+
+  it('links every section of the new frame to its API-backed content', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(projectResponse())))
+    renderDetail()
+
+    await screen.findByRole('heading', { level: 1, name: 'API Project' })
+    const navigation = screen.getByRole('navigation', { name: 'بخش‌های اطلاعات پروژه' })
+    for (const [label, target] of [
+      ['توضیح پروژه', 'project-description'],
+      ['سر فصل ها', 'project-sprints'],
+      ['ابزار ها', 'project-stacks'],
+      ['اعضای تیم', 'project-roles'],
+    ]) {
+      expect(within(navigation).getByRole('link', { name: label })).toHaveAttribute('href', `#${target}`)
+      expect(document.getElementById(target)).toBeInTheDocument()
+    }
+
+    const team = screen.getByRole('region', { name: 'نقش‌های موردنیاز تیم' })
+    expect(within(team).getAllByRole('listitem')).toHaveLength(3)
+    for (const role of [frontendRole, backendRole, designerRole]) {
+      expect(within(team).getByText(role.name, { selector: 'li > span' })).toBeVisible()
+    }
+    expect(within(team).getByRole('link', { name: 'شرکت در پروژه' })).toHaveAttribute(
+      'href', '/projects/version-42/stack-selection',
+    )
+  })
+
+  it.each([
+    [frontendRole, 'peep-sunglasses.svg'],
+    [backendRole, 'peep-bangs.svg'],
+    [designerRole, 'peep-shrug.svg'],
+  ])('uses the API selected role for its card and participation copy (%s)', async (role, asset) => {
+    const response = projectResponse()
+    response.role_context = {
+      ...response.role_context!,
+      role: { ...role, name: `API ${role.name}` },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(response)))
+    renderDetail()
+
+    const card = await screen.findByRole('complementary', { name: 'نقش شما' })
+    expect(within(card).getByText(`API ${role.name}`)).toBeVisible()
+    expect(card.querySelector('img')).toHaveAttribute('src', expect.stringContaining(asset))
+    expect(screen.getByText('شرکت در پروژه به عنوان')).toHaveTextContent(`API ${role.name}`)
+    expect(screen.queryByText('full-stack developer')).not.toBeInTheDocument()
+  })
+
+  it('does not invent a selected role when the API returns no role context', async () => {
+    const response = projectResponse()
+    response.role_context = null
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(response)))
+    renderDetail()
+
+    const card = await screen.findByRole('complementary', { name: 'نقش شما' })
+    expect(within(card).getByText('هنوز نقشی انتخاب نشده است.')).toBeVisible()
+    expect(card.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'شرکت در پروژه' })).toHaveAttribute(
+      'href', '/projects/version-42/stack-selection',
+    )
+  })
+
+  it('previews three actual sprints and reveals the rest without losing their role-specific content', async () => {
+    const response = projectResponse()
+    response.sprint_templates = Array.from({ length: 6 }, (_, index) => ({
+      ...firstSprint,
+      id: `sprint-${index + 1}`,
+      sequence: index + 1,
+      title: `API Sprint ${index + 1}`,
+      brief: `API brief ${index + 1}`,
+    }))
+    response.sprint_count = 6
+    response.role_context!.work_items.push({
+      ...frontendWorkItem,
+      id: 'fourth-role-work',
+      title: 'Fourth sprint role work',
+      sprint_template: response.sprint_templates[3],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(response)))
+    const user = userEvent.setup()
+    renderDetail()
+
+    const sprints = await screen.findByRole('region', { name: 'سر فصل ها' })
+    expect(within(sprints).getAllByRole('button', { name: /^Sprint/ })).toHaveLength(3)
+    expect(within(sprints).queryByText('API Sprint 4')).not.toBeInTheDocument()
+    await user.click(within(sprints).getByRole('button', { name: 'مشاهده بیشتر' }))
+    expect(within(sprints).getAllByRole('button', { name: /^Sprint/ })).toHaveLength(6)
+    expect(within(sprints).getByText('API brief 6')).toBeVisible()
+    await user.click(within(sprints).getByRole('button', { name: /Sprint 4.*API Sprint 4/ }))
+    expect(within(sprints).getByText('Fourth sprint role work')).toBeVisible()
+    await user.click(within(sprints).getByRole('button', { name: 'مشاهده کمتر' }))
+    expect(within(sprints).getAllByRole('button', { name: /^Sprint/ })).toHaveLength(3)
+  })
+
+  it('uses compatible OPEN stacks, the selected stack and participant database from the same API', async () => {
+    const response = projectResponse()
+    const suppliedStack = { id: 'open-stack', code: 'api-open', name: 'API Compatible Stack' }
+    response.role_requirements[0].stack_policy = 'OPEN'
+    response.role_requirements[0].configured_stacks = [reactStack]
+    response.role_context!.stack_policy = 'OPEN'
+    response.role_context!.compatible_stacks = [suppliedStack]
+    response.role_context!.selected_stack = suppliedStack
+    response.participant_database = 'API Database'
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(response)))
+    renderDetail()
+
+    const tools = await screen.findByRole('region', { name: 'ابزار ها' })
+    expect(within(tools).getAllByText('API Compatible Stack')).toHaveLength(2)
+    expect(within(tools).queryByText(reactStack.name)).not.toBeInTheDocument()
+    expect(within(tools).getByText('API Database')).toBeVisible()
   })
 
   it('shows the unpublished/not-found state for a 404 response', async () => {

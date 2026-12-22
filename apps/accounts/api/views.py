@@ -42,16 +42,6 @@ class RegisterView(APIView):
     throttle_scope = "registration"
 
     def post(self, request):
-        # #region agent log
-        try:
-            import json, time
-            from apps.accounts.models import User
-            reserved = "system-formation@prolearn.invalid"
-            with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
-                _log.write(json.dumps({"sessionId": "7c1acd", "timestamp": int(time.time() * 1000), "location": "accounts/api/views.py:RegisterView.post", "message": "user rows visible at registration", "hypothesisId": "A", "data": {"userCount": User.objects.count(), "reservedPresent": User.objects.filter(email__iexact=reserved).exists()}}) + "\n")
-        except Exception:
-            pass
-        # #endregion
         serializer = RegistrationInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

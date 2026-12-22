@@ -1,9 +1,11 @@
-import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 import { ProtectedRoute } from '../auth/ProtectedRoute'
 import { ParticipationRoute } from '../auth/ParticipationRoute'
+import { LegacySprintRedirect } from './LegacySprintRedirect'
 import { AppLayout } from '../layouts/AppLayout'
+import { ProfileLayout } from '../layouts/ProfileLayout'
 import { PublicLayout } from '../layouts/PublicLayout'
-import { DashboardPage } from '../pages/DashboardPage'
+import { CurrentProjectPage } from '../pages/CurrentProjectPage'
 import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -39,17 +41,29 @@ export const appRoutes: RouteObject[] = [
     element: <ProtectedRoute />,
     children: [
       {
-        element: <AppLayout />,
+        element: <ProfileLayout />,
         children: [
-          { path: 'profile/setup', element: <ProfileSetupPage /> },
-          { path: 'ready-check', element: <ReadyCheckPage /> },
-          { path: 'dashboard', element: <DashboardPage /> },
-          { path: 'workspace', element: <WorkspacePage /> },
-          { path: 'staff/formations', element: <StaffFormationPage /> },
+          { path: 'profile', element: <CurrentProjectPage /> },
+          { path: 'profile/workspace', element: <WorkspacePage /> },
           {
-            path: 'workspace/sprints/:sprintRunId',
+            path: 'profile/workspace/sprints/:sprintRunId',
             element: <SprintDetailPage />,
           },
+          { path: 'profile/ready-check', element: <ReadyCheckPage /> },
+          { path: 'profile/setup', element: <ProfileSetupPage /> },
+          { path: 'dashboard', element: <Navigate to="/profile" replace /> },
+          { path: 'workspace', element: <Navigate to="/profile/workspace" replace /> },
+          {
+            path: 'workspace/sprints/:sprintRunId',
+            element: <LegacySprintRedirect />,
+          },
+          { path: 'ready-check', element: <Navigate to="/profile/ready-check" replace /> },
+        ],
+      },
+      {
+        element: <AppLayout />,
+        children: [
+          { path: 'staff/formations', element: <StaffFormationPage /> },
         ],
       },
     ],

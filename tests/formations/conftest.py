@@ -40,16 +40,7 @@ def system_formation_actor(db):
         "apps.formations.migrations.0015_system_formation_actor"
     ).create_system_formation_actor
     create_system_formation_actor(apps, None)
-    actor = get_system_formation_actor()
-    # #region agent log
-    try:
-        import json, time
-        with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
-            _log.write(json.dumps({"sessionId": "7c1acd", "runId": "post-fix", "timestamp": int(time.time() * 1000), "location": "tests/formations/conftest.py:system_formation_actor", "message": "actor fixture ready", "hypothesisId": "E", "data": {"isStaff": actor.is_staff, "usablePassword": actor.has_usable_password()}}) + "\n")
-    except Exception:
-        pass
-    # #endregion
-    return actor
+    return get_system_formation_actor()
 
 
 @pytest.fixture

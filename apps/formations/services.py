@@ -838,14 +838,6 @@ def _respond_to_ready_check(
         if ready_check.status != ReadyCheckStatus.PENDING:
             raise ReadyCheckNotPending
         if now >= ready_check.expires_at:
-            # #region agent log
-            try:
-                import json, time
-                with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
-                    _log.write(json.dumps({"sessionId": "7c1acd", "timestamp": int(time.time() * 1000), "location": "services.py:_respond_to_ready_check", "message": "ready check treated as expired before response", "hypothesisId": "C", "data": {"confirm": confirm, "now": now.isoformat(), "expiresAt": ready_check.expires_at.isoformat(), "startedAt": ready_check.started_at.isoformat()}}) + "\n")
-            except Exception:
-                pass
-            # #endregion
             ready_check.status = ReadyCheckStatus.EXPIRED
             ready_check.save(update_fields=["status"])
             expired = True

@@ -1,6 +1,6 @@
 # PROLEARN
 
-PROLEARN is an MVP platform for learning through team-based software projects. It connects participants through staff-managed team formation and supports a structured Sprint submission and review workflow.
+PROLEARN is an MVP platform for learning through team-based software projects. It seats participants through staff-managed or automatic team formation and supports a structured Sprint submission and review workflow.
 
 ## Overview
 
@@ -10,14 +10,17 @@ The goal is practical experience in implementation, communication, accountabilit
 
 ## Current status
 
-The project is in the **MVP stage**. Account, project discovery, readiness, team formation, participant Workspace, Sprint submission, and Staff review flows are implemented. The frontend is primarily Persian/RTL and currently targets laptop and desktop use.
+The project is in the **MVP stage**. Account, project discovery, readiness, team formation, participant Workspace, Sprint submission, and Staff review flows are implemented. Team formation can be started by Staff or by the automatic arrival process in the project rules. The frontend is primarily Persian/RTL and currently targets laptop and desktop use.
 
 Known incomplete areas:
 
-- Profile, links, and skills APIs exist, but `/profile/setup` is still a placeholder rather than a complete profile editor.
+- `/profile/setup` edits display name, timezone, language, interests, links, and skills through the existing profile APIs. Role selection and GitHub username stay on their existing flows.
 - Participant Workspace and Sprint Detail reads are scoped to the active ProjectRun; a terminal-run participant history view is not implemented.
 - Review feedback and history are available in Sprint Detail. A Workspace actionable-feedback summary is deferred.
 - Helpdesk Lite Level 1 has a published six-week, six-Sprint definition. Healthchecks Lite and Event Ticketing Lite have catalog templates, but not published project versions.
+- Automatic seating stores Ready Check and project-start email notices, but notice wording, the From address, and the absolute site URL are not decided. The send command does not call the provider until those runtime values are set.
+- `expire_ready_checks` and `send_email_notices` are management commands. The repository does not install the five-minute operating-system scheduler that must wake them.
+- Confirmed Ready Check members can remain in an open formation when no replacement exists. No maximum wait or cancellation rule is defined.
 
 Docker build and local runtime validation are recorded in the current-state document. This does not establish validation of a particular hosted environment. PostgreSQL-backed changes and deployment acceptance still require developer-controlled validation.
 
@@ -36,7 +39,8 @@ Docker build and local runtime validation are recorded in the current-state docu
 ### Staff operations
 
 - Manual formation from eligible readiness records, with one member per required role.
-- Same-role replacement of declined or expired ReadyCheck slots while preserving historical records.
+- Automatic formation and vacant-seat filling through the same formation services, using the oldest eligible readiness of each required role. The reserved system actor is recorded as `created_by` and `proposed_by`.
+- Same-role replacement of declined or expired ReadyCheck slots while preserving historical records. Decline and the expiry command mark the seat vacant; the next arrival process fills it.
 - Canonical GitHub repository setup, Sprint evidence inspection, review start, requests for changes, and acceptance through `/staff/formations`.
 - Explicit opening of later Sprints and manual `INCOMPLETE` terminalization of eligible overdue ProjectRuns.
 - Internal Django Admin access to accounts, catalog definitions, and runtime records, with service-backed lifecycle actions.
@@ -77,7 +81,7 @@ Sprint work items are static guidance, not individually tracked tasks. The MySQL
 
 ### Prerequisites
 
-- Python **3.13** and `uv`.
+- Python **3.12 or 3.13** and `uv`.
 - Node.js **24** and npm, matching the Docker frontend builder.
 - A developer-managed PostgreSQL instance; PostgreSQL 17 is the documented baseline.
 - Docker only if using the container workflow below.
@@ -106,7 +110,7 @@ Backend authorization remains authoritative for own-user actions, exact ProjectR
 
 The incomplete areas listed under Current status and further end-to-end/manual acceptance validation remain follow-up work.
 
-Automatic matching, Trust/penalty scoring, post-start member replacement, deadline extensions, chat, runtime task management, and GitHub automation remain outside the current MVP implementation. They are not available features or deployment prerequisites.
+Oldest-per-role automatic formation is implemented. Scored matching, Trust/penalty scoring, a separate candidate pool, post-start member replacement, deadline extensions, chat, runtime task management, and GitHub automation remain outside the current MVP implementation. They are not available features or deployment prerequisites.
 
 ## Contributing
 

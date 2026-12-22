@@ -19,14 +19,6 @@ def get_system_formation_actor() -> User:
     """
 
     user = User.objects.filter(email__iexact=SYSTEM_FORMATION_ACTOR_EMAIL).first()
-    # #region agent log
-    try:
-        import json, time
-        with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
-            _log.write(json.dumps({"sessionId": "7c1acd", "timestamp": int(time.time() * 1000), "location": "system_actor.py:get_system_formation_actor", "message": "system actor lookup", "hypothesisId": "B", "data": {"found": user is not None, "userCount": User.objects.count(), "isStaff": bool(user and user.is_staff), "usablePassword": bool(user and user.has_usable_password()), "reserved": bool(user and _is_reserved_system_actor(user))}}) + "\n")
-    except Exception:
-        pass
-    # #endregion
     if user is None or not _is_reserved_system_actor(user):
         raise SystemFormationActorUnavailable(
             "Automatic team selection requires the reserved system formation actor."

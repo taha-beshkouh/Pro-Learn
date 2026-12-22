@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import backendIllustration from '../assets/home/peep-bangs.svg'
+import designerIllustration from '../assets/home/peep-shrug.svg'
+import frontendIllustration from '../assets/home/peep-sunglasses.svg'
+import teamIcon from '../assets/project-detail/user.png'
 import { HomeFooter } from '../components/home/HomeFooter'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { LoadingState } from '../components/ui/LoadingState'
-import { StatusBadge } from '../components/ui/StatusBadge'
 import { ApiError } from '../lib/api/client'
 import { loadProjectVersionDetail } from '../lib/api/projectDetail'
 import type {
@@ -36,6 +39,13 @@ const initialLoadState: LoadState = {
 }
 
 const descriptionCollapseThreshold = 420
+
+// Illustration choices follow the homepage role cards; labels come from the API.
+const roleIllustrations: Record<string, string> = {
+  BACKEND_DEVELOPER: backendIllustration,
+  FRONTEND_DEVELOPER: frontendIllustration,
+  PRODUCT_DESIGNER: designerIllustration,
+}
 
 function asError(error: unknown) {
   return error instanceof Error
@@ -154,6 +164,7 @@ function StackList({ stacks }: { stacks: TechnologyStack[] }) {
 }
 
 function SprintAccordion({ project }: { project: ProjectVersionDetailResponse }) {
+  const [showAll, setShowAll] = useState(false)
   const [expandedSprintIds, setExpandedSprintIds] = useState<Set<string>>(
     () => new Set(),
   )
@@ -179,84 +190,104 @@ function SprintAccordion({ project }: { project: ProjectVersionDetailResponse })
     )
   }
 
+  const visibleSprints = showAll
+    ? project.sprint_templates
+    : project.sprint_templates.slice(0, 3)
+
   return (
-    <div className="project-detail__sprint-list">
-      {project.sprint_templates.map((sprint) => {
-        const expanded = expandedSprintIds.has(sprint.id)
-        const panelId = `sprint-panel-${sprint.id}`
-        const triggerId = `sprint-trigger-${sprint.id}`
-        const groups = sprintWorkGroups(project, sprint)
+    <>
+      <div className="project-detail__sprint-list" id="project-sprint-list">
+        {visibleSprints.map((sprint) => {
+          const expanded = expandedSprintIds.has(sprint.id)
+          const panelId = `sprint-panel-${sprint.id}`
+          const triggerId = `sprint-trigger-${sprint.id}`
+          const groups = sprintWorkGroups(project, sprint)
+          const preview = !showAll && project.sprint_templates.length > 3 &&
+            sprint === visibleSprints.at(-1) && !expanded
 
-        return (
-          <article className="project-detail__sprint" key={sprint.id}>
-            <button
-              className="project-detail__sprint-trigger"
-              id={triggerId}
-              type="button"
-              aria-controls={panelId}
-              aria-expanded={expanded}
-              onClick={() => toggleSprint(sprint.id)}
+          return (
+            <article
+              className={`project-detail__sprint${preview ? ' is-preview' : ''}`}
+              key={sprint.id}
             >
-              <span className="project-detail__sprint-number" dir="ltr">
-                Sprint {sprint.sequence}
-              </span>
-              <span className="project-detail__sprint-copy">
-                <strong dir="auto">{sprint.title}</strong>
-                {sprint.brief.trim() ? <span dir="auto">{sprint.brief}</span> : null}
-              </span>
-              <span className="project-detail__sprint-caret" aria-hidden="true">
-                {expanded ? '−' : '+'}
-              </span>
-            </button>
+              <h3>
+                <button
+                  className="project-detail__sprint-trigger"
+                  id={triggerId}
+                  type="button"
+                  aria-controls={panelId}
+                  aria-expanded={expanded}
+                  onClick={() => toggleSprint(sprint.id)}
+                >
+                  <span dir="ltr">Sprint {sprint.sequence}</span>
+                  <span className="sr-only" dir="auto">{sprint.title}</span>
+                  <span className="project-detail__sprint-caret" aria-hidden="true">
+                    {expanded ? '−' : '+'}
+                  </span>
+                </button>
+              </h3>
 
-            <div
-              className="project-detail__sprint-panel"
-              id={panelId}
-              role="region"
-              aria-labelledby={triggerId}
-              hidden={!expanded}
-            >
-              {groups.length > 0 ? (
-                groups.map((group) => (
-                  <section className="project-detail__work-group" key={group.id}>
-                    <h4 dir="auto">{group.label}</h4>
-                    <ol>
-                      {group.items.map((item) => (
-                        <li key={item.id}>
-                          <strong dir="auto">{item.title}</strong>
-                          {item.description.trim() ? (
-                            <p dir="auto">{item.description}</p>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
-                ))
-              ) : (
-                <p className="project-detail__inline-empty">
-                  برای این Sprint محتوای کاری مرتبطی ثبت نشده است.
-                </p>
-              )}
-            </div>
-          </article>
-        )
-      })}
-    </div>
+              <Card className="project-detail__sprint-summary">
+                <h4 dir="auto">{sprint.title}</h4>
+                {sprint.brief.trim() ? <p dir="auto">{sprint.brief}</p> : null}
+                <div
+                  className="project-detail__sprint-panel"
+                  id={panelId}
+                  role="region"
+                  aria-labelledby={triggerId}
+                  hidden={!expanded}
+                >
+                  {groups.length > 0 ? (
+                    groups.map((group) => (
+                      <section className="project-detail__work-group" key={group.id}>
+                        <h5 dir="auto">{group.label}</h5>
+                        <ol>
+                          {group.items.map((item) => (
+                            <li key={item.id}>
+                              <strong dir="auto">{item.title}</strong>
+                              {item.description.trim() ? (
+                                <p dir="auto">{item.description}</p>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    ))
+                  ) : (
+                    <p className="project-detail__inline-empty">
+                      برای این Sprint محتوای کاری مرتبطی ثبت نشده است.
+                    </p>
+                  )}
+                </div>
+              </Card>
+            </article>
+          )
+        })}
+      </div>
+      {project.sprint_templates.length > 3 ? (
+        <button
+          className="project-detail__text-toggle"
+          type="button"
+          aria-controls="project-sprint-list"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((current) => !current)}
+        >
+          {showAll ? 'مشاهده کمتر' : 'مشاهده بیشتر'}
+        </button>
+      ) : null}
+    </>
   )
 }
 
 function SectionHeading({
-  eyebrow,
   id,
   title,
 }: {
-  eyebrow: string
   id: string
   title: string
 }) {
   return (
     <header className="project-detail__section-heading">
-      <span aria-hidden="true">{eyebrow}</span>
       <h2 id={id}>{title}</h2>
     </header>
   )
@@ -266,7 +297,6 @@ export function ProjectDetailPage() {
   const { projectVersionId } = useParams()
   const [loadState, setLoadState] = useState<LoadState>(initialLoadState)
   const [reloadKey, setReloadKey] = useState(0)
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
 
   useEffect(() => {
     if (!projectVersionId) {
@@ -296,7 +326,6 @@ export function ProjectDetailPage() {
 
   function retry() {
     setLoadState(initialLoadState)
-    setDescriptionExpanded(false)
     setReloadKey((current) => current + 1)
   }
 
@@ -341,7 +370,13 @@ export function ProjectDetailPage() {
     )
   }
 
-  const project = loadState.project
+  return <ProjectDetailContent key={loadState.project.id} project={loadState.project} />
+}
+
+function ProjectDetailContent({ project }: { project: ProjectVersionDetailResponse }) {
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const selectedRole = project.role_context?.role
+  const illustration = selectedRole ? roleIllustrations[selectedRole.code] : undefined
   const fullDescription = project.full_description.trim()
   const descriptionIsLong =
     fullDescription.length > descriptionCollapseThreshold
@@ -381,17 +416,8 @@ export function ProjectDetailPage() {
   return (
     <div className="project-detail-page" dir="rtl">
       <div className="project-detail__content">
-        <Link className="project-detail__breadcrumb" to="/projects">
-          <span aria-hidden="true">→</span>
-          همه پروژه‌ها
-        </Link>
-
         <header className="project-detail__hero">
           <div className="project-detail__hero-copy">
-            <p className="project-detail__eyebrow">
-              <span>جزئیات پروژه</span>
-              <span dir="ltr">Version {project.version_number}</span>
-            </p>
             <h1 dir="auto">{project.project_template.name}</h1>
             {project.summary.trim() ? (
               <p className="project-detail__summary" dir="auto">
@@ -402,29 +428,91 @@ export function ProjectDetailPage() {
                 خلاصه‌ای برای این نسخه ثبت نشده است.
               </p>
             )}
-            <dl className="project-detail__meta">
-              {meta.map((item) => (
-                <div key={item.label}>
-                  <dt>{item.label}</dt>
-                  <dd dir={item.ltr ? 'ltr' : 'auto'}>{item.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <section
+              className="project-detail__overview"
+              aria-labelledby="project-overview-title"
+            >
+              <h2 id="project-overview-title">توضیحات کلی</h2>
+              <dl className="project-detail__meta">
+                {meta.map((item) => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd dir={item.ltr ? 'ltr' : 'auto'}>{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {project.role_context?.context.trim() ? (
+                <p className="project-detail__role-context" dir="auto">
+                  {project.role_context.context}
+                </p>
+              ) : null}
+              <details className="project-detail__prerequisites">
+                <summary>پیش‌نیازهای نقش</summary>
+                {prerequisiteGroups.some((group) => group.prerequisites.length > 0) ? (
+                  <div className="project-detail__prerequisite-grid">
+                    {prerequisiteGroups
+                      .filter((group) => group.prerequisites.length > 0)
+                      .map((group) => (
+                        <div className="project-detail__prerequisite-card" key={group.role.id}>
+                          <h3 dir="auto">{group.role.name}</h3>
+                          <ol>
+                            {group.prerequisites.map((prerequisite) => (
+                              <li key={prerequisite.id}>
+                                <strong dir="auto">{prerequisite.title}</strong>
+                                {prerequisite.description.trim() ? (
+                                  <p dir="auto">{prerequisite.description}</p>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="پیش‌نیازی ثبت نشده است"
+                    description="برای نقش‌های این نسخه پیش‌نیازی در API ثبت نشده است."
+                  />
+                )}
+              </details>
+            </section>
           </div>
+          <aside className="project-detail__your-role" aria-labelledby="project-your-role-title">
+            <h2 id="project-your-role-title">نقش شما</h2>
+            {selectedRole ? (
+              <>
+                {illustration ? (
+                  <div className="project-detail__role-art" aria-hidden="true">
+                    <img src={illustration} width="200" height="270" alt="" />
+                  </div>
+                ) : null}
+                <p className="project-detail__role-label" dir="auto">{selectedRole.name}</p>
+              </>
+            ) : (
+              <p className="project-detail__role-unselected">هنوز نقشی انتخاب نشده است.</p>
+            )}
+          </aside>
         </header>
 
-        <main>
+        <nav className="project-detail__section-nav" aria-label="بخش‌های اطلاعات پروژه">
+          <a href="#project-description">توضیح پروژه</a>
+          <a href="#project-sprints">سر فصل ها</a>
+          <a href="#project-stacks">ابزار ها</a>
+          <a href="#project-roles">اعضای تیم</a>
+        </nav>
+
+        <div>
           <section
             className="project-detail__section project-detail__description"
+            id="project-description"
             aria-labelledby="project-description-title"
           >
             <SectionHeading
-              eyebrow="01"
               id="project-description-title"
               title="توضیح پروژه"
             />
             {fullDescription ? (
-              <Card className="project-detail__description-card">
+              <div className="project-detail__description-card">
                 <div
                   className={
                     descriptionIsLong && !descriptionExpanded
@@ -446,7 +534,7 @@ export function ProjectDetailPage() {
                     {descriptionExpanded ? 'مشاهده کمتر' : 'مشاهده بیشتر'}
                   </button>
                 ) : null}
-              </Card>
+              </div>
             ) : (
               <EmptyState
                 title="توضیح کامل ثبت نشده است"
@@ -456,61 +544,70 @@ export function ProjectDetailPage() {
           </section>
 
           <section
-            className="project-detail__section"
+            className="project-detail__section project-detail__sprints"
+            id="project-sprints"
             aria-labelledby="project-sprints-title"
           >
             <SectionHeading
-              eyebrow="02"
               id="project-sprints-title"
-              title="Sprintهای پروژه"
+              title="سر فصل ها"
             />
             <SprintAccordion project={project} />
           </section>
 
           <section
-            className="project-detail__section"
+            className="project-detail__section project-detail__tools"
+            id="project-stacks"
             aria-labelledby="project-stacks-title"
           >
             <SectionHeading
-              eyebrow="03"
               id="project-stacks-title"
-              title="تکنولوژی‌ها و سیاست استک"
+              title="ابزار ها"
             />
             {project.role_requirements.length > 0 ? (
-              <div className="project-detail__stack-grid">
-                {project.role_requirements.map((requirement) => {
-                  const policy = policyPresentation(requirement.stack_policy)
-                  const roleContext =
-                    project.role_context?.role.id === requirement.role.id
-                      ? project.role_context
-                      : null
-                  const availableStacks =
-                    requirement.stack_policy === 'OPEN' && roleContext
-                      ? roleContext.compatible_stacks
-                      : requirement.configured_stacks
+              <div className="project-detail__tools-frame">
+                <div className="project-detail__stack-grid">
+                  {project.role_requirements.map((requirement) => {
+                    const policy = policyPresentation(requirement.stack_policy)
+                    const roleContext =
+                      project.role_context?.role.id === requirement.role.id
+                        ? project.role_context
+                        : null
+                    const availableStacks =
+                      requirement.stack_policy === 'OPEN' && roleContext
+                        ? roleContext.compatible_stacks
+                        : requirement.configured_stacks
 
-                  return (
-                    <Card className="project-detail__stack-card" key={requirement.id}>
-                      <div className="project-detail__stack-card-heading">
-                        <h3 dir="ltr">{requirement.role.name}</h3>
-                        <StatusBadge status={policy.label} dir="ltr" />
+                    return (
+                      <div className="project-detail__stack-card" key={requirement.id}>
+                        <div className="project-detail__stack-card-heading">
+                          <h3 dir="ltr">{requirement.role.name}</h3>
+                          <span className="project-detail__policy" dir="auto">
+                            {policy.label}
+                          </span>
+                        </div>
+                        <p>{policy.description}</p>
+                        <StackList stacks={availableStacks} />
+                        {roleContext?.selected_stack ? (
+                          <p className="project-detail__selected-stack">
+                            انتخاب فعلی:
+                            <b dir="ltr">{roleContext.selected_stack.name}</b>
+                          </p>
+                        ) : null}
+                        {requirement.requires_stack && availableStacks.length === 0 ? (
+                          <p className="project-detail__inline-empty">
+                            استک قابل نمایش برای این نقش از API دریافت نشد.
+                          </p>
+                        ) : null}
                       </div>
-                      <p>{policy.description}</p>
-                      <StackList stacks={availableStacks} />
-                      {roleContext?.selected_stack ? (
-                        <p className="project-detail__selected-stack">
-                          انتخاب فعلی:
-                          <b dir="ltr">{roleContext.selected_stack.name}</b>
-                        </p>
-                      ) : null}
-                      {requirement.requires_stack && availableStacks.length === 0 ? (
-                        <p className="project-detail__inline-empty">
-                          استک قابل نمایش برای این نقش از API دریافت نشد.
-                        </p>
-                      ) : null}
-                    </Card>
-                  )
-                })}
+                    )
+                  })}
+                </div>
+                {project.participant_database.trim() ? (
+                  <p className="project-detail__database">
+                    پایگاه دادهٔ پروژه: <bdi>{project.participant_database}</bdi>
+                  </p>
+                ) : null}
               </div>
             ) : (
               <EmptyState
@@ -521,104 +618,55 @@ export function ProjectDetailPage() {
           </section>
 
           <section
-            className="project-detail__section"
+            className="project-detail__participation"
+            id="project-roles"
             aria-labelledby="project-roles-title"
           >
-            <SectionHeading
-              eyebrow="04"
-              id="project-roles-title"
-              title="نقش‌های تیم"
-            />
-            {project.role_requirements.length > 0 ? (
-              <div className="project-detail__role-grid">
-                {project.role_requirements.map((requirement) => {
-                  const selected =
-                    project.role_context?.role.id === requirement.role.id
-                  return (
-                    <Card className="project-detail__role-card" key={requirement.id}>
-                      <div>
-                        <span className="project-detail__role-mark" aria-hidden="true" />
-                        <h3 dir="ltr">{requirement.role.name}</h3>
-                      </div>
-                      {selected ? (
-                        <StatusBadge status="نقش انتخابی شما" />
-                      ) : null}
-                      {requirement.context.trim() ? (
-                        <p dir="auto">{requirement.context}</p>
-                      ) : null}
-                    </Card>
-                  )
-                })}
-              </div>
-            ) : (
-              <EmptyState
-                title="نقشی ثبت نشده است"
-                description="برای این نسخه نقش موردنیازی در دسترس نیست."
-              />
-            )}
-          </section>
-
-          <section
-            className="project-detail__section"
-            aria-labelledby="project-prerequisites-title"
-          >
-            <SectionHeading
-              eyebrow="05"
-              id="project-prerequisites-title"
-              title="پیش‌نیازهای نقش"
-            />
-            {prerequisiteGroups.length > 0 &&
-            prerequisiteGroups.some((group) => group.prerequisites.length > 0) ? (
-              <div className="project-detail__prerequisite-grid">
-                {prerequisiteGroups
-                  .filter((group) => group.prerequisites.length > 0)
-                  .map((group) => (
-                    <Card
-                      className="project-detail__prerequisite-card"
-                      key={group.role.id}
-                    >
-                      <h3 dir="ltr">{group.role.name}</h3>
-                      <ol>
-                        {group.prerequisites.map((prerequisite) => (
-                          <li key={prerequisite.id}>
-                            <strong dir="auto">{prerequisite.title}</strong>
-                            {prerequisite.description.trim() ? (
-                              <p dir="auto">{prerequisite.description}</p>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ol>
-                    </Card>
-                  ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="پیش‌نیازی ثبت نشده است"
-                description={
-                  project.role_context
-                    ? `برای نقش ${project.role_context.role.name} پیش‌نیازی در API ثبت نشده است.`
-                    : 'برای نقش‌های این نسخه پیش‌نیازی در API ثبت نشده است.'
-                }
-              />
-            )}
-          </section>
-
-          <section
-            className="project-detail__final-cta"
-            aria-labelledby="project-detail-cta-title"
-          >
-            <div>
-              <span className="project-detail__final-kicker">PROLEARN PROJECTS</span>
-              <h2 id="project-detail-cta-title">با این پروژه ادامه بده</h2>
-              <p>
-                برای انتخاب و تأیید Stack همین نسخه، ابتدا وارد حساب خود شو.
-              </p>
+            <div className="project-detail__team">
+              <h2 id="project-roles-title">نقش‌های موردنیاز تیم</h2>
+              {project.role_requirements.length > 0 ? (
+                <Card className="project-detail__team-card">
+                  <h3>
+                    <img src={teamIcon} width="30" height="30" alt="" />
+                    اعضای تیم
+                  </h3>
+                  <ul className="project-detail__role-list">
+                    {project.role_requirements.map((requirement) => {
+                      const selected =
+                        project.role_context?.role.id === requirement.role.id
+                      return (
+                        <li key={requirement.id} title={requirement.context || undefined}>
+                          <span dir="auto">{requirement.role.name}</span>
+                          {selected ? (
+                            <span className="project-detail__role-selected">نقش شما</span>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </Card>
+              ) : (
+                <EmptyState
+                  title="نقشی ثبت نشده است"
+                  description="برای این نسخه نقش موردنیازی در دسترس نیست."
+                />
+              )}
             </div>
-            <Link className="home-button home-button--primary" to={`/projects/${encodeURIComponent(project.id)}/stack-selection`}>
-              <span className="home-button__label">ادامه با این پروژه</span>
-            </Link>
+            <div className="project-detail__final-cta">
+              <p>
+                {selectedRole
+                  ? <>شرکت در پروژه به عنوان <bdi>{selectedRole.name}</bdi></>
+                  : 'برای ادامه، نقش و استک همین پروژه را انتخاب کن.'}
+              </p>
+              <Link
+                className="home-button home-button--primary"
+                to={`/projects/${encodeURIComponent(project.id)}/stack-selection`}
+              >
+                <span className="home-button__label">شرکت در پروژه</span>
+              </Link>
+            </div>
           </section>
-        </main>
+        </div>
       </div>
       <HomeFooter />
     </div>

@@ -730,14 +730,6 @@ def deliver_one_notice(*, notice_id, now: datetime, config: NoticeDeliveryConfig
             raise RuntimeError("A claim requires a new fencing token and a lease.")
         if decision.action in {"cancel", "outcome_unknown"}:
             updated = _apply_terminal_decision(notice=notice, decision=decision)
-            # #region agent log
-            try:
-                import json, time
-                with open(r"d:\TAHA\pro--learn\.cursor\debug-7c1acd.log", "a", encoding="utf-8") as _log:
-                    _log.write(json.dumps({"sessionId": "7c1acd", "timestamp": int(time.time() * 1000), "location": "notice_delivery.py:deliver_one_notice", "message": "terminal notice decision", "hypothesisId": "D", "data": {"action": decision.action, "status": decision.status, "updated": updated}}) + "\n")
-            except Exception:
-                pass
-            # #endregion
             return decision.status if updated == 1 else "skipped"
         updated = (
             EmailNotice.objects.filter(

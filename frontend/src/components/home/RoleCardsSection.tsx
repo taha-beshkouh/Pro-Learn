@@ -10,11 +10,9 @@ import {
 } from '../../lib/api/roleSelection'
 import { Alert } from '../ui/Alert'
 import ctaBrush from '../../assets/home/cta.svg'
-import backendIcon from '../../assets/home/skills-icon-backend.svg'
 import checkIcon from '../../assets/home/skills-check.svg'
 import cardFrame from '../../assets/home/skills-card-frame.svg'
-import frontendIcon from '../../assets/home/skills-icon-frontend.svg'
-import productIcon from '../../assets/home/skills-icon-product.svg'
+import { CharacterPeep, type HomeCharacterId } from './CharacterPeep'
 
 const roleCards = [
   {
@@ -22,7 +20,7 @@ const roleCards = [
     code: 'FRONTEND_DEVELOPER' as MvpRoleCode,
     title: 'Front-end developer',
     titleLines: ['Front-end', 'developer'],
-    icon: frontendIcon,
+    character: 'sunglasses' as HomeCharacterId,
     skills: [
       'رابط کاربری',
       'اتصال به API',
@@ -37,7 +35,7 @@ const roleCards = [
     code: 'PRODUCT_DESIGNER' as MvpRoleCode,
     title: 'Product Designer',
     titleLines: ['Product', 'Designer'],
-    icon: productIcon,
+    character: 'shrug' as HomeCharacterId,
     skills: [
       'تحلیل مسئله',
       'User Flow',
@@ -52,7 +50,7 @@ const roleCards = [
     code: 'BACKEND_DEVELOPER' as MvpRoleCode,
     title: 'Back-end developer',
     titleLines: ['Back-end', 'developer'],
-    icon: backendIcon,
+    character: 'bangs' as HomeCharacterId,
     skills: [
       'طراحی API',
       'دیتابیس',
@@ -72,6 +70,7 @@ export function RoleCardsSection() {
   const navigate = useNavigate()
   const busy = useRef(false)
   const [pendingRole, setPendingRole] = useState<MvpRoleCode | null>(null)
+  const [hoveredRole, setHoveredRole] = useState<string | null>(null)
   const [error, setError] = useState('')
 
   async function selectRole(
@@ -136,9 +135,21 @@ export function RoleCardsSection() {
               aria-disabled={selectionPending}
               onClick={(event) => void selectRole(event, role.code)}
               aria-label={`${role.title} - دیدن پروژه‌ها`}
+              onMouseEnter={() => setHoveredRole(role.id)}
+              onMouseLeave={() =>
+                setHoveredRole((current) => (current === role.id ? null : current))
+              }
+              onFocus={() => setHoveredRole(role.id)}
+              onBlur={() =>
+                setHoveredRole((current) => (current === role.id ? null : current))
+              }
             >
               <img className="role-card__frame" src={cardFrame} alt="" />
-              <img className="role-card__icon" src={role.icon} alt="" />
+              <CharacterPeep
+                character={role.character}
+                embedded
+                speaking={hoveredRole === role.id}
+              />
               <h3 dir="ltr" aria-label={role.title}>
                 {role.titleLines.map((line) => (
                   <span key={line}>{line}</span>

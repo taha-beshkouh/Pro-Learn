@@ -145,7 +145,7 @@
   height: 788px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .home-hero__art {
@@ -184,6 +184,346 @@
   font-size: 20px;
   font-weight: 600;
   line-height: 35px;
+}
+
+.home-hero__stage {
+  position: absolute;
+  z-index: 1;
+  top: 75px;
+  left: clamp(90px, 9vw, 180px);
+  display: grid;
+  grid-template-columns: 250.4px minmax(220px, 300px);
+  grid-template-areas:
+    'shrug mark'
+    'bangs sun';
+  column-gap: clamp(110px, 10vw, 160px);
+  row-gap: 18px;
+  direction: ltr;
+  align-items: start;
+}
+
+.home-hero__peep--sun {
+  grid-area: sun;
+}
+
+.home-hero__peep--shrug {
+  grid-area: shrug;
+}
+
+.home-hero__peep--bangs {
+  grid-area: bangs;
+}
+
+.home-hero__mark {
+  grid-area: mark;
+  display: flex;
+  margin-top: 80px;
+  flex-direction: column;
+  align-items: flex-start;
+  direction: ltr;
+  color: #f4f4f4;
+}
+
+.home-hero__mark-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.home-hero__empty {
+  width: 194px;
+  height: 194px;
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(244, 244, 244, 0.92);
+}
+
+.home-hero__you {
+  position: relative;
+  padding-top: 28px;
+}
+
+.home-hero__you p {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.home-hero__arrow {
+  position: absolute;
+  top: 36px;
+  left: -72px;
+  display: block;
+  width: 78px;
+  height: 48px;
+}
+
+.home-character {
+  display: flex;
+  width: max-content;
+  max-width: 250px;
+  flex-direction: column;
+  align-items: center;
+  direction: ltr;
+}
+
+.home-character__frame {
+  position: relative;
+  display: block;
+  width: max-content;
+  max-width: 250px;
+  height: auto;
+}
+
+.home-character__art {
+  display: block;
+  width: 200px;
+  height: 270px;
+  max-width: 200px;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.home-hero .home-character__art {
+  transition: transform 1212ms linear(
+    0, 0.1178 8.33%, 0.3394 16.67%, 0.5545 25%,
+    0.7237 33.33%, 0.8417 41.67%, 0.9172 50%,
+    0.9617 58.33%, 0.9858 66.67%, 0.9975 75%,
+    1.0025 83.33%, 1.0038 91.67%, 1 100%
+  );
+}
+
+.home-hero .home-character.is-speaking .home-character__art {
+  transform: translateY(-12px);
+}
+
+.home-character__chip {
+  display: inline-flex;
+  margin-top: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #d5d5d5;
+  padding: 7px 22px;
+  color: #2b2b2b;
+  font-family: Tahoma, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.home-hero .home-character__chip {
+  margin-top: 0;
+}
+
+.home-hero__mark .home-character__chip {
+  margin-top: 12px;
+  margin-left: 0;
+}
+
+.home-character__bubble {
+  position: absolute;
+  z-index: 4;
+  top: 26px;
+  width: 250.4px;
+  height: 169.6px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 5.6px solid #24212a;
+  border-radius: 28px;
+  background: #f7f5f0;
+  box-shadow: 10px 12px 0 rgb(187 169 233 / 72%);
+  padding: 22px 24px;
+  color: #000;
+  font-family: Inter, Arial, sans-serif;
+  font-size: 16.8px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  direction: ltr;
+}
+
+.home-character__bubble--left {
+  left: calc(100% + 12px);
+}
+
+.home-character__bubble--right {
+  right: calc(100% + 12px);
+  left: auto;
+}
+
+.home-hero .home-character__bubble--hero {
+  top: -14px;
+  width: 256px;
+  height: 169px;
+  border: 0;
+  border-radius: 0;
+  background: url('../assets/home/hero-speech-bubble.svg') center / 100% 100% no-repeat;
+  box-shadow: none;
+  padding: 29px 26px 30px 48px;
+  font-size: 14.5px;
+  line-height: 20px;
+}
+
+.home-hero .home-character__bubble--hero.home-character__bubble--left {
+  background-image: url('../assets/home/speech-bubble.svg');
+}
+
+.home-hero .home-character__bubble--hero-fullstack {
+  font-size: 16.8px;
+  line-height: 25px;
+}
+
+.home-hero .home-character__bubble--hero-fullstack span {
+  display: block;
+  white-space: nowrap;
+}
+
+.home-hero .home-character__bubble--hero::before,
+.home-hero .home-character__bubble--hero::after {
+  content: none;
+}
+
+.home-character__bubble::before,
+.home-character__bubble::after {
+  content: '';
+  position: absolute;
+  top: 58px;
+  width: 22px;
+  height: 22px;
+  background: #f7f5f0;
+  border: 5.6px solid #24212a;
+  transform: rotate(45deg);
+}
+
+.home-character__bubble--left::before,
+.home-character__bubble--left::after {
+  left: -12px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.home-character__bubble--right::before,
+.home-character__bubble--right::after {
+  right: -12px;
+  left: auto;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.home-character__bubble--left::after {
+  left: -6px;
+  z-index: -1;
+  background: #bba9e9;
+  border-color: #bba9e9;
+  opacity: 0.72;
+  transform: translate(8px, 10px) rotate(45deg);
+}
+
+.home-character__bubble--right::after {
+  right: -6px;
+  z-index: -1;
+  background: #bba9e9;
+  border-color: #bba9e9;
+  opacity: 0.72;
+  transform: translate(8px, 10px) rotate(45deg);
+}
+
+/*
+ * Smart animate custom spring: stiffness 32, damping 10, mass 1, duration 1200ms.
+ * Samples are x(t) for that spring. Linear steps keep the curve.
+ */
+@keyframes home-character-spring {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+
+  8.33% {
+    opacity: 0.1178;
+    transform: translate3d(14.12px, 0, 0);
+  }
+
+  16.67% {
+    opacity: 0.3394;
+    transform: translate3d(10.57px, 0, 0);
+  }
+
+  25% {
+    opacity: 0.5545;
+    transform: translate3d(7.13px, 0, 0);
+  }
+
+  33.33% {
+    opacity: 0.7237;
+    transform: translate3d(4.42px, 0, 0);
+  }
+
+  41.67% {
+    opacity: 0.8417;
+    transform: translate3d(2.53px, 0, 0);
+  }
+
+  50% {
+    opacity: 0.9172;
+    transform: translate3d(1.32px, 0, 0);
+  }
+
+  58.33% {
+    opacity: 0.9617;
+    transform: translate3d(0.61px, 0, 0);
+  }
+
+  66.67% {
+    opacity: 0.9858;
+    transform: translate3d(0.23px, 0, 0);
+  }
+
+  75% {
+    opacity: 0.9975;
+    transform: translate3d(0.04px, 0, 0);
+  }
+
+  83.33% {
+    opacity: 1;
+    transform: translate3d(-0.04px, 0, 0);
+  }
+
+  91.67% {
+    opacity: 1;
+    transform: translate3d(-0.06px, 0, 0);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(-0.05px, 0, 0);
+  }
+}
+
+.home-character.is-speaking .home-character__bubble {
+  animation-name: home-character-spring;
+  animation-duration: 1200ms;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.home-hero .home-character.is-speaking .home-character__bubble {
+  animation-duration: 1212ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero .home-character__art {
+    transition: none;
+  }
+
+  .home-character.is-speaking .home-character__bubble {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .home-actions {
@@ -823,18 +1163,46 @@
   transform: translateX(-50%);
 }
 
+.role-card .home-character {
+  position: absolute;
+  z-index: 2;
+  top: 5%;
+  left: 6%;
+  width: max-content;
+  max-width: 200px;
+  align-items: center;
+}
+
+.role-card .home-character__frame {
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+}
+
+.role-card .home-character__art {
+  width: 200px;
+  height: 270px;
+  max-width: 200px;
+}
+
+.role-card,
+.role-card__link {
+  overflow: visible;
+}
+
 .role-card h3 {
   position: absolute;
-  width: 100%;
-  top: 28.1%;
-  left: 0;
+  width: 44%;
+  top: 16%;
+  right: 6%;
+  left: auto;
   margin: 0;
   color: #f4f4f4;
   font-family: Tahoma, sans-serif;
   font-size: clamp(22px, 2.2vw, 31px);
   font-weight: 700;
   line-height: 1.28;
-  text-align: center;
+  text-align: left;
 }
 
 .role-card h3 span {
@@ -1223,6 +1591,11 @@
 
   .public-nav {
     gap: 2.5rem;
+  }
+
+  .home-hero__stage {
+    transform: scale(0.78);
+    transform-origin: top left;
   }
 
   .home-hero__content {
