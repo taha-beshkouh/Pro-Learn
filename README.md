@@ -88,6 +88,10 @@ Sprint work items are static guidance, not individually tracked tasks. The MySQL
 
 Start in the repository root. Do not use a production or shared database for local setup or tests.
 
+Django defaults to `DJANGO_DEBUG=false`. For local HTTP development, explicitly set `DJANGO_DEBUG=true` and `DJANGO_SECURE_COOKIES=false`. Local `.env` loading still requires `LOAD_LOCAL_ENV=1` in the process environment. The database-free build/check module is `config.settings_static`; production uses `config.settings`.
+
+The Persian Runflare deployment guide covers the separate frontend/backend domains, environment variables, HTTPS activation, and rollback. See [Runflare production deployment](docs/runflare-production-fa.md).
+
 ## API
 
 The JSON API is mounted at `/api/v1/`. Routes below are relative to that prefix; UUID placeholders identify exact resources.
@@ -102,7 +106,7 @@ The JSON API is mounted at `/api/v1/`. Routes below are relative to that prefix;
 | Runtime actions | `project-runs/{project_run_id}/sprints/{sprint_run_id}/submit/`, Staff `open/`, `under-review/`, `request-changes/`, and `complete/` actions under the same Sprint path |
 | Run management | Staff `project-runs/`, `project-runs/{project_run_id}/repository/`, `project-runs/{project_run_id}/incomplete/`; authorized designer/Staff `project-runs/{project_run_id}/design-workspace/` |
 
-Authentication uses session cookies, not bearer tokens. The frontend includes credentials on requests and fetches a token from `auth/csrf/` before unsafe methods, sending it as `X-CSRFToken`. The default architecture is same-origin; no CORS middleware is configured.
+Authentication uses session cookies. The frontend includes credentials on requests and fetches a token from `auth/csrf/` before unsafe methods, sending it as `X-CSRFToken`. Same-origin requests remain supported. Separate frontend origins must be explicitly configured through `DJANGO_CORS_ALLOWED_ORIGINS` and `DJANGO_CSRF_TRUSTED_ORIGINS`; credentialed CORS is limited to `/api/`.
 
 Backend authorization remains authoritative for own-user actions, exact ProjectRun membership, Staff operations, state, and deadlines. Submission and resubmission are rejected at or after the ProjectRun deadline; passing that deadline does not automatically close the run.
 

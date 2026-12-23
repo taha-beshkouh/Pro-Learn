@@ -40,6 +40,9 @@ def env_origins(name: str, *, https_only: bool = False) -> list[str]:
         if (
             parsed.scheme not in {"http", "https"}
             or not parsed.netloc
+            or not parsed.hostname
+            or "*" in parsed.netloc
+            or any(character.isspace() for character in parsed.netloc)
             or parsed.path
             or parsed.query
             or parsed.fragment
@@ -71,12 +74,21 @@ if LOAD_LOCAL_ENV:
     load_dotenv(BASE_DIR / ".env")
 
 
-DEBUG = env_bool("DJANGO_DEBUG", True)
+DEBUG = env_bool("DJANGO_DEBUG", False)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if SECRET_KEY is None or not SECRET_KEY.strip():
     if not DEBUG:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG is false.")
     SECRET_KEY = "development-only-insecure-secret-key"
+if not DEBUG and (
+    len(SECRET_KEY) < 50
+    or len(set(SECRET_KEY)) < 5
+    or SECRET_KEY.startswith("django-insecure-")
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be an externally generated random key with at least "
+        "50 characters and 5 distinct characters, without the django-insecure- prefix."
+    )
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
@@ -95,6 +107,13 @@ CSRF_TRUSTED_ORIGINS = env_origins(
     "DJANGO_CSRF_TRUSTED_ORIGINS",
     https_only=not DEBUG,
 )
+CORS_ALLOWED_ORIGINS = env_origins(
+    "DJANGO_CORS_ALLOWED_ORIGINS",
+    https_only=not DEBUG,
+)
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r"^/api/"
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -104,6 +123,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "corsheaders",
     "apps.accounts.apps.AccountsConfig",
     "apps.profiles.apps.ProfilesConfig",
     "apps.projects.apps.ProjectsConfig",
@@ -112,6 +132,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -223,7 +244,21 @@ USE_X_FORWARDED_HOST = False
 
 # HSTS stays disabled until the real HTTPS host and proxy behavior have been
 # validated. Preload and subdomain coverage must not be enabled prematurely.
-SECURE_HSTS_SECONDS = 0
+try:
+    SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0"))
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        "DJANGO_SECURE_HSTS_SECONDS must be a non-negative integer."
+    ) from exc
+if SECURE_HSTS_SECONDS < 0:
+    raise ImproperlyConfigured(
+        "DJANGO_SECURE_HSTS_SECONDS must be a non-negative integer."
+    )
+if SECURE_HSTS_SECONDS and not trust_x_forwarded_proto:
+    raise ImproperlyConfigured(
+        "DJANGO_SECURE_HSTS_SECONDS requires DJANGO_TRUST_X_FORWARDED_PROTO=true "
+        "for the supported reverse-proxy deployment."
+    )
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False
 

@@ -47,6 +47,7 @@ FROM python:3.13-slim-bookworm AS runtime
 ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    FORWARDED_ALLOW_IPS="" \
     WEB_CONCURRENCY=3
 
 WORKDIR /app
